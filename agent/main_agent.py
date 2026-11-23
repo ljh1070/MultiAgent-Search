@@ -1,8 +1,8 @@
 from agent.subagents.knowledge_base_agent import knowledge_base_agent
 from agent.subagents.database_query_agent import database_query_agent
 from agent.subagents.network_search_agent import network_search_agent
-from langgraph.checkpoint.sqlite import SqliteSaver
-import sqlite3
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+import aiosqlite
 
 # main_agent tool导入
 from tools.markdown_tools import generate_markdown
@@ -28,20 +28,53 @@ from langchain_core.messages import AIMessage
 # 服务重启后对话历史不丢失，支持多轮对话上下文
 checkpoint_db_path = Path(__file__).parents[1] / "data" / "checkpoints.db"
 checkpoint_db_path.parent.mkdir(parents=True, exist_ok=True)
-_conn = sqlite3.connect(str(checkpoint_db_path), check_same_thread=False)
-checkpointer = SqliteSaver(_conn)
 
-main_agent = create_deep_agent(
-   model = model,
-   system_prompt=main_agent_content['system_prompt'],
-   tools= [generate_markdown,convert_md_to_pdf,read_file_content],
-   checkpointer=checkpointer,
-   subagents=[
-       database_query_agent,
-       network_search_agent,
-       knowledge_base_agent
-   ]
-)
+# 注意：main_agent 必须在异步事件循环里创建，
+# 因为 AsyncSqliteSaver 会绑定当前事件循环。
+_main_agent = None
+_checkpointer = None
+_checkpoint_conn = None
+_init_lock = asyncio.Lock()
+
+
+async def get_main_agent():
+    """延迟创建主智能体，确保使用异步 SQLite checkpointer。"""
+    global _main_agent, _checkpointer, _checkpoint_conn
+
+    if _main_agent is not None:
+        return _main_agent
+
+    async with _init_lock:
+        if _main_agent is None:
+            _checkpoint_conn = await aiosqlite.connect(str(checkpoint_db_path))
+            _checkpointer = AsyncSqliteSaver(_checkpoint_conn)
+            await _checkpointer.setup()
+
+            _main_agent = create_deep_agent(
+                model=model,
+                system_prompt=main_agent_content['system_prompt'],
+                tools=[generate_markdown, convert_md_to_pdf, read_file_content],
+                checkpointer=_checkpointer,
+                subagents=[
+                    database_query_agent,
+                    network_search_agent,
+                    knowledge_base_agent,
+                ],
+            )
+
+    return _main_agent
+
+
+async def close_main_agent():
+    """关闭 SQLite 连接，避免进程退出时挂起。"""
+    global _main_agent, _checkpointer, _checkpoint_conn
+
+    if _checkpoint_conn is not None:
+        await _checkpoint_conn.close()
+
+    _main_agent = None
+    _checkpointer = None
+    _checkpoint_conn = None
 
 # 执行
 """
@@ -126,8 +159,9 @@ async def run_deep_agent(task_query,session_id):
     """
     # 反馈结果
     try:
-        # 执行
-        async for chunk in main_agent.astream({
+        # 执行（首次调用时在异步事件循环里创建主智能体）
+        agent = await get_main_agent()
+        async for chunk in agent.astream({
             "messages":[
                 {
                     "role":"user","content":task_query+path_instruction

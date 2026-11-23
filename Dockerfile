@@ -16,11 +16,11 @@ LABEL org.opencontainers.image.licenses="MIT"
 # 设置工作目录
 WORKDIR /app
 
-# 安装系统依赖（MySQL 客户端库 + WeasyPrint 可选依赖）
+# 安装系统依赖（PostgreSQL 客户端库 + WeasyPrint 可选依赖）
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libc6-dev \
-    default-libmysqlclient-dev \
+    libpq-dev \
     pkg-config \
     && rm -rf /var/lib/apt/lists/*
 

@@ -130,6 +130,9 @@ monitor = ToolMonitor()
 class ConnectionManager:
     def __init__(self):
         self.active_connections: Dict[str, WebSocket] = {}
+        # 前端可能先 POST 任务、后建立 WebSocket。
+        # 连接建立前产生的事件先缓存，连接后补发，避免页面一直等待。
+        self.pending_messages: Dict[str, list[dict]] = {}
         # 延迟绑定 loop，防止初始化时 loop 不一致
         self.loop = None
 
@@ -145,18 +148,44 @@ class ConnectionManager:
         self.active_connections[thread_id] = websocket
         print(f"Client connected: {thread_id}")
 
+        # 补发连接前产生的事件（例如 session_created / 早期 error）
+        pending = self.pending_messages.pop(thread_id, [])
+        for message in pending:
+            try:
+                await websocket.send_json(message)
+            except Exception as e:
+                print(f"[Monitor] 补发历史事件失败: {e}")
+                break
+
     def disconnect(self, websocket: WebSocket, thread_id: str):
         if thread_id in self.active_connections:
             del self.active_connections[thread_id]
         print(f"Client disconnected: {thread_id}")
 
+    def _buffer_message(self, message: dict, thread_id: str):
+        """没有可用连接时缓存事件，最多保留 200 条。"""
+        if not thread_id:
+            return
+        queue = self.pending_messages.setdefault(thread_id, [])
+        queue.append(message)
+        if len(queue) > 200:
+            del queue[:-200]
+
     async def send_personal_message(self, message: str, websocket: WebSocket):
         await websocket.send_text(message)
 
     async def send_to_thread(self, message: dict, thread_id: str):
-        if thread_id in self.active_connections:
-            websocket = self.active_connections[thread_id]
+        websocket = self.active_connections.get(thread_id)
+        if websocket is None:
+            self._buffer_message(message, thread_id)
+            return
+
+        try:
             await websocket.send_json(message)
+        except Exception as e:
+            print(f"[Monitor] 发送失败，改为缓存: {e}")
+            self.active_connections.pop(thread_id, None)
+            self._buffer_message(message, thread_id)
 
 
 manager = ConnectionManager()

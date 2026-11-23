@@ -78,6 +78,14 @@ async def startup_event():
     print(f"[Server] WebSocket Manager bound to loop: {id(loop)}")
 
 
+@app.on_event("shutdown")
+async def shutdown_event():
+    """关闭异步 SQLite checkpointer 连接。"""
+    from agent.main_agent import close_main_agent
+
+    await close_main_agent()
+
+
 @app.post("/api/task")
 async def run_task(request: TaskRequest):
     # 1. [ID 初始化]
