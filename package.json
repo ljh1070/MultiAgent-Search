@@ -1,0 +1,24 @@
+{
+  "name": "multiagent-search",
+  "version": "1.0.0",
+  "description": "<p align=\"center\">\r   <h1 align=\"center\">🤖 MultiAgent-Search</h1>\r   <p align=\"center\"><b>轻量级多智能体协作系统 —— AI Agent 开发入门实战项目</b></p>\r   <p align=\"center\">\r     <img src=\"https://img.shields.io/badge/Python-3.10+-blue.svg\" alt=\"Python\">\r     <img src=\"https://img.shields.io/badge/FastAPI-0.129-green.svg\" alt=\"FastAPI\">\r     <img src=\"https://img.shields.io/badge/LangGraph-1.0-orange.svg\" alt=\"LangGraph\">\r     <img src=\"https://img.shields.io/badge/deepagents-0.4-purple.svg\" alt=\"deepagents\">\r     <img src=\"https://img.shields.io/badge/License-MIT-yellow.svg\" alt=\"License\">\r     <img src=\"https://img.shields.io/badge/适合-学习练手-brightgreen.svg\" alt=\"learning\">\r   </p>\r </p>",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shishixueshixue-a11y/MultiAgent-Search.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/shishixueshixue-a11y/MultiAgent-Search/issues"
+  },
+  "homepage": "https://github.com/shishixueshixue-a11y/MultiAgent-Search#readme",
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
+}
