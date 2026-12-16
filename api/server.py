@@ -8,6 +8,7 @@ sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 import uuid
 import asyncio
+import mimetypes
 import uvicorn
 from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form
@@ -29,6 +30,11 @@ from agent.main_agent import run_deep_agent
 from api.monitor import manager
 
 app = FastAPI(title="DeepAgents API")
+
+# 确保 Windows 下也能正确识别图片 MIME 类型（静态文件预览 PNG 图表）
+mimetypes.add_type("image/png", ".png")
+mimetypes.add_type("image/jpeg", ".jpg")
+mimetypes.add_type("image/webp", ".webp")
 
 # 挂载输出目录，以便前端访问生成的静态文件
 # 假设输出目录位于项目根目录下的 output

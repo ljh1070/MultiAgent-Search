@@ -7,6 +7,7 @@ import aiosqlite
 # main_agent tool导入
 from tools.markdown_tools import generate_markdown
 from tools.pdf_tools import convert_md_to_pdf
+from tools.chart_tools import generate_chart_png
 from tools.upload_file_read_tool import read_file_content
 
 from deepagents import create_deep_agent
@@ -53,7 +54,7 @@ async def get_main_agent():
             _main_agent = create_deep_agent(
                 model=model,
                 system_prompt=main_agent_content['system_prompt'],
-                tools=[generate_markdown, convert_md_to_pdf, read_file_content],
+                tools=[generate_markdown, convert_md_to_pdf, generate_chart_png, read_file_content],
                 checkpointer=_checkpointer,
                 subagents=[
                     database_query_agent,

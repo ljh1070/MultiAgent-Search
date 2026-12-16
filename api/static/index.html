@@ -1307,7 +1307,27 @@ code, kbd, pre { font-family: var(--font-mono); }
   font-size: 10.5px;
   letter-spacing: .02em;
 }
-.ext.md, .ext.pdf { color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
+.ext.md, .ext.pdf, .ext.png, .ext.jpg, .ext.jpeg, .ext.webp, .ext.gif, .ext.svg { color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
+.artifact.is-image { grid-template-columns: 74px minmax(0, 1fr) auto; }
+.artifact-thumb-btn {
+  display: block;
+  width: 74px;
+  height: 50px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg-soft);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color .16s ease;
+}
+.artifact-thumb-btn:hover { border-color: var(--accent); }
+.artifact-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .artifact-main { min-width: 0; }
 .artifact-name {
   display: -webkit-box;
@@ -1942,7 +1962,7 @@ code, kbd, pre { font-family: var(--font-mono); }
             <div class="samples">
               <button class="sample" type="button" data-action="sample" data-sample="0">
                 <span class="sample-index">01</span>
-                <span class="sample-text">查询 orders 表里各品类的总销售额，并给出运营建议</span>
+                <span class="sample-text">查询 orders 表里各品类的总销售额，生成柱状图 PNG 并给出运营建议</span>
                 <span class="sample-arrow" aria-hidden="true">↗</span>
               </button>
               <button class="sample" type="button" data-action="sample" data-sample="1">
@@ -2128,7 +2148,7 @@ code, kbd, pre { font-family: var(--font-mono); }
   ];
 
   var SAMPLES = [
-    "查询 orders 表里各品类的总销售额，并给出运营建议",
+    "查询 orders 表里各品类的总销售额，生成柱状图 PNG 并给出运营建议",
     "搜索 2026 年 AI Agent 趋势，生成竞品分析报告",
     "结合内部 SOP 与订单数据，写一份 Q4 运营复盘报告并导出 PDF"
   ];
@@ -2359,6 +2379,7 @@ code, kbd, pre { font-family: var(--font-mono); }
   }
 
   function agentForTool(toolName) {
+    if (isOrchestratorTool(toolName)) return null;
     for (var i = 0; i < AGENTS.length; i++) {
       if (AGENTS[i].match(toolName)) return AGENTS[i];
     }
@@ -2367,19 +2388,19 @@ code, kbd, pre { font-family: var(--font-mono); }
 
   function isOrchestratorTool(toolName) {
     var t = String(toolName || "").toLowerCase();
-    return t.indexOf("markdown") !== -1 || t.indexOf("pdf") !== -1 || t.indexOf("文件内容读取") !== -1 || t.indexOf("read_file") !== -1 || t.indexOf("generate_markdown") !== -1;
+    return t.indexOf("markdown") !== -1 || t.indexOf("pdf") !== -1 || t.indexOf("文件内容读取") !== -1 || t.indexOf("read_file") !== -1 || t.indexOf("generate_markdown") !== -1 || t.indexOf("chart") !== -1 || t.indexOf("png") !== -1 || t.indexOf("图表") !== -1;
   }
 
   function isWritingTool(toolName) {
     var t = String(toolName || "").toLowerCase();
     if (t.indexOf("read_file") !== -1 || t.indexOf("文件内容读取") !== -1) return false;
-    return t.indexOf("markdown") !== -1 || t.indexOf("pdf") !== -1 || t.indexOf("generate_markdown") !== -1;
+    return t.indexOf("markdown") !== -1 || t.indexOf("pdf") !== -1 || t.indexOf("generate_markdown") !== -1 || t.indexOf("chart") !== -1 || t.indexOf("png") !== -1 || t.indexOf("图表") !== -1;
   }
 
   function summarizeArgs(args) {
     if (!args || typeof args !== "object") return "";
     var parts = [];
-    var candidates = ["description", "sql", "query", "question", "filename", "table_name", "chat_name", "instruction"];
+    var candidates = ["description", "sql", "query", "question", "filename", "table_name", "chat_name", "instruction", "title", "chart_type", "图表类型", "标题"];
     candidates.forEach(function (key) {
       var value = args[key];
       if (typeof value === "string" && value.trim()) parts.push(value.trim());
@@ -2997,7 +3018,7 @@ code, kbd, pre { font-family: var(--font-mono); }
       if (state.filesError) {
         html = '<div class="empty-note"><strong>无法读取输出目录</strong>' + escapeHtml(state.filesError) + "</div>";
       } else if (!state.allFiles.length) {
-        html = '<div class="empty-note"><strong>暂无交付物</strong>任务生成的 Markdown、PDF 会归档在这里。</div>';
+        html = '<div class="empty-note"><strong>暂无交付物</strong>任务生成的 Markdown、PDF、PNG 图表会归档在这里。</div>';
       } else {
         html = state.allFiles.slice(0, 4).map(function (file) { return artifactHtml(file, null); }).join("");
       }
@@ -3029,9 +3050,17 @@ code, kbd, pre { font-family: var(--font-mono); }
       var id = sessionIdFromPath(file.path);
       meta += " · #" + String(id || "").slice(0, 4);
     }
+    var leading = '<span class="ext ' + escapeAttr(ext.toLowerCase()) + '" aria-hidden="true">' + escapeHtml(ext) + "</span>";
+    if (kind === "image") {
+      var thumbSrc = outputUrl(file.path);
+      if (thumbSrc) {
+        thumbSrc += "?t=" + Math.round((file.mtime || 0) * 1000);
+        leading = '<button class="artifact-thumb-btn" type="button" data-action="preview" data-path="' + escapeAttr(file.path) + '" aria-label="预览 ' + escapeAttr(file.name) + '"><img class="artifact-thumb" src="' + escapeAttr(thumbSrc) + '" alt="' + escapeAttr(file.name) + '" loading="lazy"></button>';
+      }
+    }
     return (
-      '<div class="artifact">' +
-        '<span class="ext ' + escapeAttr(ext.toLowerCase()) + '" aria-hidden="true">' + escapeHtml(ext) + "</span>" +
+      '<div class="artifact' + (kind === "image" ? " is-image" : "") + '">' +
+        leading +
         '<div class="artifact-main">' +
           '<button class="artifact-name" type="button" data-action="preview" data-path="' + escapeAttr(file.path) + '" title="' + escapeAttr(file.name) + '">' + escapeHtml(file.name) + "</button>" +
           '<div class="artifact-meta">' + escapeHtml(meta) + "</div>" +
@@ -3688,6 +3717,7 @@ code, kbd, pre { font-family: var(--font-mono); }
 
     if (kind === "image") {
       if (!staticUrl) { previewFallback(file, token); return; }
+      staticUrl += "?t=" + Math.round((file.mtime || 0) * 1000);
       $("modalBody").innerHTML = '<img src="' + escapeAttr(staticUrl) + '" alt="' + escapeAttr(file.name) + '">';
       return;
     }

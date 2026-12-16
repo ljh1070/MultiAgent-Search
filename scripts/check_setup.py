@@ -53,6 +53,7 @@ def check_python_packages() -> bool:
         "tavily": "tavily-python",
         "dotenv": "python-dotenv",
         "yaml": "PyYAML",
+        "matplotlib": "matplotlib",
     }
     missing = []
     for module, package in packages.items():
